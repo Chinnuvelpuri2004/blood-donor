@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blood Finder - Find Blood Donors</title>
+    <link rel="stylesheet" href="../css/main.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body>
+    <header class="header">
+        <nav class="navbar">
+            <div class="nav-container">
+                <div class="nav-logo">
+                    <i class="fas fa-heartbeat"></i>
+                    <span>Blood Finder</span>
+                </div>
+                <div class="nav-menu">
+                    <a href="index.html" class="nav-link active">Home</a>
+                    <a href="index.html" class="nav-link">Search</a>
+                    <a href="index.html" class="nav-link">Emergency</a>
+                    <a href="register.html" class="nav-link">Register</a>
+                    <a href="admin.html" class="nav-link">Admin</a>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <main class="main">
+        <section class="hero">
+            <div class="hero-content">
+                <div class="hero-text">
+                    <h1 class="hero-title">Find Blood Donors Near You</h1>
+                    <p class="hero-subtitle">Connect with life-savers in your area. Every drop counts, every donor matters.</p>
+                    
+                    <div class="hero-buttons">
+                        <button class="btn btn-outline" onclick="scrollToSearch()">
+                            <i class="fas fa-search"></i>
+                            Search Donors
+                        </button>
+                        <button class="btn btn-primary" onclick="window.location.href='register.html'">
+                            <i class="fas fa-user-plus"></i>
+                            Become a Donor
+                        </button>
+                    </div>
+                </div>
+                <div class="hero-graphic">
+                    <i class="fas fa-heartbeat hero-icon"></i>
+                </div>
+            </div>
+        </section>
+
+        <section class="search-section" id="searchSection">
+            <div class="container">
+                <div class="search-card">
+                    <h2 class="search-title">Find Blood Donors</h2>
+                    <form id="searchForm" class="search-form">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="bloodType">Blood Type *</label>
+                                <select id="bloodType" name="blood_type" required>
+                                    <option value="">Select Blood Type</option>
+                                    <option value="A+">A+</option>
+                                    <option value="A-">A-</option>
+                                    <option value="B+">B+</option>
+                                    <option value="B-">B-</option>
+                                    <option value="AB+">AB+</option>
+                                    <option value="AB-">AB-</option>
+                                    <option value="O+">O+</option>
+                                    <option value="O-">O-</option>
+                                </select>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="city">City *</label>
+                                <input type="text" id="city" name="city" placeholder="Enter city" required>
+                            </div>
+                            
+                            <div class="form-group">
+                                <label for="state">State *</label>
+                                <input type="text" id="state" name="state" placeholder="Enter state" required>
+                            </div>
+                        </div>
+                        
+                        <div class="form-actions">
+                            <button type="submit" class="btn btn-primary btn-large">
+                                <i class="fas fa-search"></i>
+                                Search Donors
+                            </button>
+                            <button type="button" id="showAllDonors" class="btn btn-secondary">
+                                <i class="fas fa-users"></i>
+                                Show All Donors
+                            </button>
+                            <button type="button" id="showRequests" class="btn btn-secondary">
+                                <i class="fas fa-list"></i>
+                                View Blood Requests
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </section>
+
+        <section class="results-section" id="resultsSection">
+            <div class="container">
+                <div class="loading-spinner" id="resultsLoading" style="display: none;">
+                    <div class="spinner"></div>
+                    <p>Searching for donors...</p>
+                </div>
+                
+                <div class="results-header">
+                    <h2 id="resultsTitle">Search Results</h2>
+                    <div class="results-stats">
+                        <span id="donorCount" class="stat">0 Donors Found</span>
+                        <span id="requestCount" class="stat">0 Requests</span>
+                    </div>
+                </div>
+                
+                <div class="tabs">
+                    <button class="tab-btn active" data-tab="donors">Donors</button>
+                    <button class="tab-btn" data-tab="requests">Blood Requests</button>
+                </div>
+                
+                <div class="tab-content">
+                    <div id="donorsTab" class="tab-pane active">
+                        <div id="donorsList" class="donors-grid">
+                            <!-- Donors will be loaded here -->
+                        </div>
+                    </div>
+                    
+                    <div id="requestsTab" class="tab-pane">
+                        <div id="requestsList" class="requests-grid">
+                            <!-- Blood requests will be loaded here -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="features">
+            <div class="container">
+                <h2 class="section-title">Why Choose Blood Finder?</h2>
+                <div class="features-grid">
+                    <div class="feature-card">
+                        <div class="feature-icon">
+                            <i class="fas fa-search-location"></i>
+                        </div>
+                        <h3>Quick Search</h3>
+                        <p>Find blood donors in your area quickly and efficiently</p>
+                    </div>
+                    <div class="feature-card">
+                        <div class="feature-icon">
+                            <i class="fas fa-shield-alt"></i>
+                        </div>
+                        <h3>Safe & Secure</h3>
+                        <p>Your personal information is protected and secure</p>
+                    </div>
+                    <div class="feature-card">
+                        <div class="feature-icon">
+                            <i class="fas fa-heart"></i>
+                        </div>
+                        <h3>Save Lives</h3>
+                        <p>Connect with donors to save precious lives</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <div class="container">
+            <p>&copy; 2024 Blood Finder. All rights reserved.</p>
+        </div>
+    </footer>
+
+    <script src="../js/app.js"></script>
+</body>
+</html>
