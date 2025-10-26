@@ -6,6 +6,18 @@
     <title>Register as Blood Donor - Blood Finder</title>
     <link rel="stylesheet" href="../css/main.css">
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .error-message {
+            color: #dc3545;
+            font-size: 0.875rem;
+            margin-top: 0.25rem;
+            display: none;
+        }
+        .form-group.error input,
+        .form-group.error select {
+            border-color: #dc3545;
+        }
+    </style>
 </head>
 <body>
     <header class="header">
@@ -38,6 +50,7 @@
                             <div class="form-group">
                                 <label for="name">Full Name *</label>
                                 <input type="text" id="name" name="name" required>
+                                <span class="error-message" id="nameError">Name should contain only letters and spaces</span>
                             </div>
                             
                             <div class="form-group">
@@ -50,6 +63,7 @@
                             <div class="form-group">
                                 <label for="phone">Phone Number *</label>
                                 <input type="tel" id="phone" name="phone" required>
+                                <span class="error-message" id="phoneError">Phone number must be exactly 10 digits</span>
                             </div>
                             
                             <div class="form-group">
@@ -159,6 +173,79 @@
     </footer>
 
     <script src="../js/app.js"></script>
+    <script>
+        // Validation functions
+        function validateName(name) {
+            // Only allow letters (both uppercase and lowercase) and spaces
+            const namePattern = /^[A-Za-z\s]+$/;
+            return namePattern.test(name);
+        }
+
+        function validatePhone(phone) {
+            // Only allow exactly 10 digits
+            const phonePattern = /^\d{10}$/;
+            return phonePattern.test(phone);
+        }
+
+        // Get form elements
+        const nameInput = document.getElementById('name');
+        const phoneInput = document.getElementById('phone');
+        const nameError = document.getElementById('nameError');
+        const phoneError = document.getElementById('phoneError');
+        const registerForm = document.getElementById('registerForm');
+
+        // Real-time validation for name
+        nameInput.addEventListener('input', function() {
+            const nameGroup = this.closest('.form-group');
+            if (this.value && !validateName(this.value)) {
+                nameGroup.classList.add('error');
+                nameError.style.display = 'block';
+            } else {
+                nameGroup.classList.remove('error');
+                nameError.style.display = 'none';
+            }
+        });
+
+        // Real-time validation for phone
+        phoneInput.addEventListener('input', function() {
+            // Remove any non-digit characters
+            this.value = this.value.replace(/\D/g, '');
+            
+            const phoneGroup = this.closest('.form-group');
+            if (this.value && !validatePhone(this.value)) {
+                phoneGroup.classList.add('error');
+                phoneError.style.display = 'block';
+            } else {
+                phoneGroup.classList.remove('error');
+                phoneError.style.display = 'none';
+            }
+        });
+
+        // Form submission validation
+        const originalFormHandler = registerForm.onsubmit;
+        registerForm.addEventListener('submit', function(e) {
+            let isValid = true;
+
+            // Validate name
+            if (!validateName(nameInput.value)) {
+                e.preventDefault();
+                nameInput.closest('.form-group').classList.add('error');
+                nameError.style.display = 'block';
+                isValid = false;
+            }
+
+            // Validate phone
+            if (!validatePhone(phoneInput.value)) {
+                e.preventDefault();
+                phoneInput.closest('.form-group').classList.add('error');
+                phoneError.style.display = 'block';
+                isValid = false;
+            }
+
+            if (!isValid) {
+                alert('Please fix the errors in the form before submitting.');
+            }
+        });
+    </script>
 </body>
 </html>
-

@@ -26,7 +26,7 @@ class BloodFinder {
             searchForm.addEventListener('submit', (e) => this.handleSearch(e));
         }
 
-        // Register form
+        // Register form - FIXED: Proper form submission handling
         const registerForm = document.getElementById('registerForm');
         if (registerForm) {
             registerForm.addEventListener('submit', (e) => this.handleRegister(e));
@@ -48,12 +48,6 @@ class BloodFinder {
         const showAllDonors = document.getElementById('showAllDonors');
         if (showAllDonors) {
             showAllDonors.addEventListener('click', () => this.showAllDonors());
-        }
-
-        // Test search button
-        const testSearch = document.getElementById('testSearch');
-        if (testSearch) {
-            testSearch.addEventListener('click', () => this.testSearch());
         }
 
         // Tab switching
@@ -83,6 +77,18 @@ class BloodFinder {
         if (requestSearch) {
             requestSearch.addEventListener('input', () => this.filterRequests());
         }
+
+        // Blood type filter
+        const bloodTypeFilter = document.getElementById('bloodTypeFilter');
+        if (bloodTypeFilter) {
+            bloodTypeFilter.addEventListener('change', () => this.filterDonors());
+        }
+
+        // Urgency filter
+        const urgencyFilter = document.getElementById('urgencyFilter');
+        if (urgencyFilter) {
+            urgencyFilter.addEventListener('change', () => this.filterRequests());
+        }
     }
 
     async loadInitialData() {
@@ -101,7 +107,7 @@ class BloodFinder {
             console.log('Loading all donors on page load...');
             const response = await this.fetchData(`${this.apiBase}/search.php?include_requests=true`);
             
-            if (response.success) {
+            if (response && response.success) {
                 // Show results section
                 const resultsSection = document.getElementById('resultsSection');
                 if (resultsSection) {
@@ -123,7 +129,6 @@ class BloodFinder {
         const city = document.getElementById('city').value;
         const state = document.getElementById('state').value;
         
-        // Search form values
         console.log('Search - bloodType:', bloodType, 'city:', city, 'state:', state);
         
         const params = new URLSearchParams();
@@ -161,7 +166,6 @@ class BloodFinder {
             const response = await this.fetchData(searchUrl);
             
             console.log('API Response:', response);
-            console.log('Number of donors found:', response.donors ? response.donors.length : 0);
             
             if (response && response.success) {
                 console.log('Search successful, displaying results');
@@ -169,7 +173,7 @@ class BloodFinder {
             } else {
                 console.error('API returned success: false or no response');
                 this.hideLoading('resultsSection');
-                this.showError('Search failed: API returned error or no data');
+                this.showError('Search failed: No data found or API error');
             }
         } catch (error) {
             console.error('Search error:', error);
@@ -178,64 +182,111 @@ class BloodFinder {
         }
     }
 
+    // FIXED: Proper form data submission to API
     async handleRegister(e) {
         e.preventDefault();
-        const formData = new FormData(e.target);
-        const data = Object.fromEntries(formData.entries());
         
-        // Convert checkbox to boolean
-        data.is_available = formData.has('is_available');
+        const form = e.target;
+        const formData = new FormData(form);
+        
+        // Create data object from form
+        const data = {
+            name: formData.get('name'),
+            email: formData.get('email'),
+            phone: formData.get('phone'),
+            blood_type: formData.get('blood_type'),
+            location: formData.get('location'),
+            city: formData.get('city'),
+            state: formData.get('state'),
+            last_donation_date: formData.get('last_donation_date') || null,
+            is_available: formData.has('is_available') ? 1 : 0
+        };
+
+        console.log('Registration data:', data);
 
         try {
-            this.showLoading('registerForm');
+            // Show loading state
+            const submitBtn = form.querySelector('button[type="submit"]');
+            const originalText = submitBtn.innerHTML;
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Registering...';
+            
             const response = await this.postData(`${this.apiBase}/register.php`, data);
             
-            if (response.success) {
+            console.log('Registration response:', response);
+            
+            if (response && response.success) {
                 this.showSuccessMessage();
                 this.clearRegisterForm();
+                this.showSuccess('Registration successful! You are now a registered blood donor.');
+            } else {
+                throw new Error(response.message || 'Registration failed');
             }
+            
+            // Restore button
+            submitBtn.disabled = false;
+            submitBtn.innerHTML = originalText;
+            
         } catch (error) {
+            console.error('Registration error:', error);
             this.showError('Registration failed: ' + error.message);
+            
+            // Restore button
+            const submitBtn = form.querySelector('button[type="submit"]');
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.innerHTML = '<i class="fas fa-user-plus"></i> Register as Donor';
+            }
         }
     }
 
     async showBloodRequests() {
         try {
             this.showLoading('resultsSection');
-            const response = await this.fetchData(`${this.apiBase}/search.php?include_requests=true`);
-            
-            if (response.success) {
-                this.displaySearchResults(response);
-                
-                // Only switch to requests tab if it exists
-                const requestsTab = document.getElementById('requestsTab');
-                if (requestsTab) {
-                    this.switchTab('requests');
-                }
-                
-                document.getElementById('resultsSection').style.display = 'block';
-                document.getElementById('resultsSection').scrollIntoView({ behavior: 'smooth' });
-            }
-        } catch (error) {
-            this.showError('Failed to load blood requests: ' + error.message);
-        }
-    }
-
-
-
-
-    async showAllDonors() {
-        console.log('Show all donors clicked');
-        try {
-            // Clear form
-            document.getElementById('bloodType').value = '';
-            document.getElementById('city').value = '';
-            document.getElementById('state').value = '';
             
             // Show results section
             const resultsSection = document.getElementById('resultsSection');
             if (resultsSection) {
                 resultsSection.classList.add('visible');
+                resultsSection.style.display = 'block';
+            }
+            
+            const response = await this.fetchData(`${this.apiBase}/search.php?include_requests=true`);
+            
+            if (response && response.success) {
+                this.displaySearchResults(response);
+                
+                // Switch to requests tab if it exists
+                const requestsTab = document.getElementById('requestsTab');
+                if (requestsTab) {
+                    this.switchTab('requests');
+                }
+                
+                resultsSection.scrollIntoView({ behavior: 'smooth' });
+            }
+        } catch (error) {
+            this.hideLoading('resultsSection');
+            this.showError('Failed to load blood requests: ' + error.message);
+        }
+    }
+
+    async showAllDonors() {
+        console.log('Show all donors clicked');
+        try {
+            // Clear form
+            const bloodTypeEl = document.getElementById('bloodType');
+            const cityEl = document.getElementById('city');
+            const stateEl = document.getElementById('state');
+            
+            if (bloodTypeEl) bloodTypeEl.value = '';
+            if (cityEl) cityEl.value = '';
+            if (stateEl) stateEl.value = '';
+            
+            // Show results section
+            const resultsSection = document.getElementById('resultsSection');
+            if (resultsSection) {
+                resultsSection.classList.add('visible');
+                resultsSection.style.display = 'block';
                 resultsSection.scrollIntoView({ behavior: 'smooth' });
             }
             
@@ -245,208 +296,79 @@ class BloodFinder {
             const response = await this.fetchData(`${this.apiBase}/search.php?include_requests=true`);
             console.log('Show all donors response:', response);
             
-            if (response.success) {
+            if (response && response.success) {
                 this.displaySearchResults(response);
+            } else {
+                this.hideLoading('resultsSection');
+                this.showError('Failed to load donors');
             }
         } catch (error) {
             console.error('Show all donors error:', error);
+            this.hideLoading('resultsSection');
             this.showError('Failed to load all donors: ' + error.message);
         }
     }
 
-    async testSearch() {
-        console.log('Test search clicked');
-        try {
-            // Set form values for AB- search
-            document.getElementById('bloodType').value = 'AB-';
-            document.getElementById('city').value = 'vijayawadda';
-            document.getElementById('state').value = 'andhra';
-            
-            // Show results section
-            const resultsSection = document.getElementById('resultsSection');
-            if (resultsSection) {
-                resultsSection.classList.add('visible');
-                resultsSection.style.display = 'block';
-                resultsSection.style.visibility = 'visible';
-                resultsSection.scrollIntoView({ behavior: 'smooth' });
-            }
-            
-            this.showLoading('resultsSection');
-            
-            // Test AB- search
-            const response = await this.fetchData(`${this.apiBase}/search.php?blood_type=AB-&city=vijayawadda&state=andhra&include_requests=true`);
-            console.log('Test search response:', response);
-            
-            if (response.success) {
-                this.displaySearchResults(response);
-            } else {
-                console.error('Test search failed');
-                this.showError('Test search failed');
-            }
-        } catch (error) {
-            console.error('Test search error:', error);
-            this.showError('Test search failed: ' + error.message);
-        }
-    }
-
-    async debugSearch() {
-        console.log('=== DEBUG SEARCH START ===');
-        
-        // Check if elements exist
-        const resultsSection = document.getElementById('resultsSection');
-        const loadingSpinner = resultsSection ? resultsSection.querySelector('.loading-spinner') : null;
-        const donorsList = document.getElementById('donorsList');
-        
-        console.log('resultsSection exists:', !!resultsSection);
-        console.log('loadingSpinner exists:', !!loadingSpinner);
-        console.log('donorsList exists:', !!donorsList);
-        
-        if (resultsSection) {
-            console.log('resultsSection display:', window.getComputedStyle(resultsSection).display);
-            console.log('resultsSection visibility:', window.getComputedStyle(resultsSection).visibility);
-        }
-        
-        if (loadingSpinner) {
-            console.log('loadingSpinner display:', window.getComputedStyle(loadingSpinner).display);
-        }
-        
-        // Test API call
-        try {
-            console.log('Testing API call...');
-            const response = await this.fetchData(`${this.apiBase}/search.php?blood_type=AB-&city=vijayawadda&state=andhra&include_requests=true`);
-            console.log('API Response:', response);
-            console.log('Number of donors:', response.donors ? response.donors.length : 0);
-            
-            if (response.donors && response.donors.length > 0) {
-                console.log('First donor:', response.donors[0]);
-            }
-        } catch (error) {
-            console.error('API Error:', error);
-        }
-        
-        console.log('=== DEBUG SEARCH END ===');
-    }
-
-
-
     displaySearchResults(data) {
         console.log('displaySearchResults called with:', data);
         
-        // Force show results section immediately
+        // Ensure results section is visible
         const resultsSection = document.getElementById('resultsSection');
         if (resultsSection) {
             resultsSection.classList.add('visible');
-            resultsSection.style.display = 'block'; // Force display
-            resultsSection.style.visibility = 'visible'; // Ensure visibility
-            console.log('Results section made visible and forced display');
+            resultsSection.style.display = 'block';
+            resultsSection.style.visibility = 'visible';
         }
         
-        // Ensure DOM structure is correct FIRST
-        this.ensureDOMStructure();
-        
-        // Hide loading AFTER ensuring DOM structure
+        // Hide loading
         this.hideLoading('resultsSection');
         
-        // Force hide loading spinner as backup
-        setTimeout(() => {
-            this.hideLoading('resultsSection');
-        }, 100);
-        
+        // Update stats
         this.updateResultsStats(data);
-        console.log('About to display donors:', data.donors);
-        this.displayDonors(data.donors);
-        this.displayBloodRequests(data.requests);
         
-        // Force hide all loading spinners as final backup
-        setTimeout(() => {
-            this.forceHideAllLoadingSpinners();
-            if (resultsSection) {
-                resultsSection.scrollIntoView({ behavior: 'smooth' });
-            }
-        }, 200);
-    }
-
-    ensureDOMStructure() {
-        console.log('Ensuring DOM structure is correct...');
+        // Display content
+        this.displayDonors(data.donors || []);
+        this.displayBloodRequests(data.requests || []);
         
-        // Check if donorsTab exists
-        let donorsTab = document.getElementById('donorsTab');
-        if (!donorsTab) {
-            console.log('Creating donorsTab...');
-            const tabContent = document.querySelector('.tab-content');
-            if (tabContent) {
-                donorsTab = document.createElement('div');
-                donorsTab.id = 'donorsTab';
-                donorsTab.className = 'tab-pane active';
-                tabContent.appendChild(donorsTab);
-            }
+        // Scroll to results
+        if (resultsSection) {
+            resultsSection.scrollIntoView({ behavior: 'smooth' });
         }
-        
-        // Check if donorsList exists
-        let donorsList = document.getElementById('donorsList');
-        if (!donorsList && donorsTab) {
-            console.log('Creating donorsList...');
-            donorsList = document.createElement('div');
-            donorsList.id = 'donorsList';
-            donorsList.className = 'donors-grid';
-            donorsTab.appendChild(donorsList);
-        }
-        
-        console.log('DOM structure ensured. donorsTab:', !!donorsTab, 'donorsList:', !!donorsList);
     }
 
     updateResultsStats(data) {
         const donorCount = document.getElementById('donorCount');
         const requestCount = document.getElementById('requestCount');
         
+        const totalDonors = data.total_donors || (data.donors ? data.donors.length : 0);
+        const totalRequests = data.total_requests || (data.requests ? data.requests.length : 0);
+        
         if (donorCount) {
-            donorCount.textContent = `${data.total_donors} Donors Found`;
+            donorCount.textContent = `${totalDonors} Donors Found`;
         }
         if (requestCount) {
-            requestCount.textContent = `${data.total_requests} Requests`;
+            requestCount.textContent = `${totalRequests} Requests`;
         }
     }
 
     displayDonors(donors) {
         console.log('displayDonors called with:', donors);
         
-        // Ensure results section is visible first
-        const resultsSection = document.getElementById('resultsSection');
-        if (resultsSection) {
-            resultsSection.classList.add('visible');
-            resultsSection.style.display = 'block'; // Force display
-            resultsSection.style.visibility = 'visible'; // Ensure visibility
-        }
-        
-        // Find container (should exist after ensureDOMStructure)
         const container = document.getElementById('donorsList');
-        console.log('Container found:', container);
-        
         if (!container) {
-            console.error('donorsList container still not found after ensureDOMStructure!');
+            console.error('donorsList container not found!');
             return;
         }
 
-        // Clear any existing content
+        // Clear existing content
         container.innerHTML = '';
         
-        // Render donors
-        this.renderDonors(container, donors);
-        
-        // Force a reflow to ensure content is displayed
-        container.offsetHeight;
-    }
-
-    renderDonors(container, donors) {
-        console.log('renderDonors called with:', donors);
-        
         if (!donors || donors.length === 0) {
-            console.log('No donors to display');
             container.innerHTML = `
                 <div class="no-results">
                     <i class="fas fa-user-slash"></i>
                     <h3>No donors found</h3>
-                    <p>No donors match your search criteria. Try adjusting your search or check if the blood type and location are correct.</p>
+                    <p>No donors match your search criteria. Try adjusting your search or check back later.</p>
                 </div>
             `;
             return;
@@ -454,66 +376,58 @@ class BloodFinder {
 
         console.log('Displaying', donors.length, 'donors');
 
-        const donorCards = donors.map(donor => {
-            console.log('Rendering donor:', donor);
-            return `
-                <div class="donor-card">
-                    <div class="card-header">
-                        <h3 class="card-title">${donor.name || 'Unknown'}</h3>
-                        <span class="status-badge ${donor.is_available ? 'status-available' : 'status-unavailable'}">
-                            ${donor.is_available ? 'Available' : 'Unavailable'}
-                        </span>
+        const donorCards = donors.map(donor => `
+            <div class="donor-card">
+                <div class="card-header">
+                    <h3 class="card-title">${this.escapeHtml(donor.name || 'Unknown')}</h3>
+                    <span class="status-badge ${donor.is_available ? 'status-available' : 'status-unavailable'}">
+                        ${donor.is_available ? 'Available' : 'Unavailable'}
+                    </span>
+                </div>
+                <div class="card-info">
+                    <div class="info-item">
+                        <span class="info-label">Blood Type</span>
+                        <span class="info-value blood-type">${this.escapeHtml(donor.blood_type || 'Unknown')}</span>
                     </div>
-                    <div class="card-info">
-                        <div class="info-item">
-                            <span class="info-label">Blood Type</span>
-                            <span class="info-value">${donor.blood_type || 'Unknown'}</span>
-                        </div>
-                        <div class="info-item">
-                            <span class="info-label">Location</span>
-                            <span class="info-value">${donor.location || 'Not specified'}</span>
-                        </div>
-                        <div class="info-item">
-                            <span class="info-label">City</span>
-                            <span class="info-value">${donor.city || 'Unknown'}, ${donor.state || 'Unknown'}</span>
-                        </div>
-                        <div class="info-item">
-                            <span class="info-label">Phone</span>
-                            <span class="info-value">${donor.phone || 'Not provided'}</span>
-                        </div>
+                    <div class="info-item">
+                        <span class="info-label">Location</span>
+                        <span class="info-value">${this.escapeHtml(donor.location || 'Not specified')}</span>
                     </div>
-                    <div class="card-actions">
-                        <a href="tel:${donor.phone || ''}" class="btn btn-primary btn-small">
-                            <i class="fas fa-phone"></i>
-                            Call
-                        </a>
-                        <a href="mailto:${donor.email || ''}" class="btn btn-secondary btn-small">
-                            <i class="fas fa-envelope"></i>
-                            Email
-                        </a>
+                    <div class="info-item">
+                        <span class="info-label">City</span>
+                        <span class="info-value">${this.escapeHtml(donor.city || 'Unknown')}, ${this.escapeHtml(donor.state || 'Unknown')}</span>
+                    </div>
+                    <div class="info-item">
+                        <span class="info-label">Phone</span>
+                        <span class="info-value">${this.escapeHtml(donor.phone || 'Not provided')}</span>
                     </div>
                 </div>
-            `;
-        }).join('');
+                <div class="card-actions">
+                    <a href="tel:${donor.phone || ''}" class="btn btn-primary btn-small">
+                        <i class="fas fa-phone"></i>
+                        Call
+                    </a>
+                    <a href="mailto:${donor.email || ''}" class="btn btn-secondary btn-small">
+                        <i class="fas fa-envelope"></i>
+                        Email
+                    </a>
+                </div>
+            </div>
+        `).join('');
 
-        console.log('Generated HTML for', donors.length, 'donors');
         container.innerHTML = donorCards;
-        
-        // Force a reflow
-        container.offsetHeight;
-        console.log('Donor cards rendered successfully');
     }
 
     displayBloodRequests(requests) {
         const container = document.getElementById('requestsList');
         if (!container) return;
 
-        if (requests.length === 0) {
+        if (!requests || requests.length === 0) {
             container.innerHTML = `
                 <div class="no-results">
                     <i class="fas fa-exclamation-circle"></i>
                     <h3>No blood requests found</h3>
-                    <p>No open blood requests match your criteria</p>
+                    <p>No open blood requests at this time</p>
                 </div>
             `;
             return;
@@ -522,30 +436,30 @@ class BloodFinder {
         container.innerHTML = requests.map(request => `
             <div class="request-card">
                 <div class="card-header">
-                    <h3 class="card-title">${request.patient_name}</h3>
+                    <h3 class="card-title">${this.escapeHtml(request.patient_name)}</h3>
                     <span class="status-badge status-${request.urgency.toLowerCase()}">
-                        ${request.urgency}
+                        ${this.escapeHtml(request.urgency)}
                     </span>
                 </div>
                 <div class="card-info">
                     <div class="info-item">
                         <span class="info-label">Blood Type</span>
-                        <span class="info-value">${request.blood_type}</span>
+                        <span class="info-value blood-type">${this.escapeHtml(request.blood_type)}</span>
                     </div>
                     <div class="info-item">
                         <span class="info-label">Hospital</span>
-                        <span class="info-value">${request.hospital}</span>
+                        <span class="info-value">${this.escapeHtml(request.hospital)}</span>
                     </div>
                     <div class="info-item">
                         <span class="info-label">Location</span>
-                        <span class="info-value">${request.location}, ${request.city}, ${request.state}</span>
+                        <span class="info-value">${this.escapeHtml(request.location)}, ${this.escapeHtml(request.city)}, ${this.escapeHtml(request.state)}</span>
                     </div>
                     <div class="info-item">
                         <span class="info-label">Contact</span>
-                        <span class="info-value">${request.contact_person}</span>
+                        <span class="info-value">${this.escapeHtml(request.contact_person)}</span>
                     </div>
                 </div>
-                ${request.description ? `<p class="request-description">${request.description}</p>` : ''}
+                ${request.description ? `<p class="request-description">${this.escapeHtml(request.description)}</p>` : ''}
                 <div class="card-actions">
                     <a href="tel:${request.contact_phone}" class="btn btn-primary btn-small">
                         <i class="fas fa-phone"></i>
@@ -557,11 +471,13 @@ class BloodFinder {
         `).join('');
     }
 
+    // FIXED: Load donors for admin panel
     async loadDonors() {
         try {
             const response = await this.fetchData(`${this.apiBase}/search.php`);
-            if (response.success) {
-                this.displayDonorsTable(response.donors);
+            if (response && response.success) {
+                this.allDonors = response.donors || [];
+                this.displayDonorsTable(this.allDonors);
             }
         } catch (error) {
             this.showError('Failed to load donors: ' + error.message);
@@ -572,13 +488,18 @@ class BloodFinder {
         const tbody = document.getElementById('donorsTableBody');
         if (!tbody) return;
 
+        if (!donors || donors.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align: center;">No donors found</td></tr>';
+            return;
+        }
+
         tbody.innerHTML = donors.map(donor => `
             <tr>
-                <td>${donor.name}</td>
-                <td>${donor.email}</td>
-                <td>${donor.phone}</td>
-                <td><span class="blood-type">${donor.blood_type}</span></td>
-                <td>${donor.location}, ${donor.city}</td>
+                <td>${this.escapeHtml(donor.name)}</td>
+                <td>${this.escapeHtml(donor.email)}</td>
+                <td>${this.escapeHtml(donor.phone)}</td>
+                <td><span class="blood-type">${this.escapeHtml(donor.blood_type)}</span></td>
+                <td>${this.escapeHtml(donor.location)}, ${this.escapeHtml(donor.city)}</td>
                 <td>
                     <span class="status-badge ${donor.is_available ? 'status-available' : 'status-unavailable'}">
                         ${donor.is_available ? 'Available' : 'Unavailable'}
@@ -594,36 +515,42 @@ class BloodFinder {
         `).join('');
     }
 
+    // FIXED: Load blood requests for admin panel
     async loadBloodRequests() {
         try {
             const response = await this.fetchData(`${this.apiBase}/search.php?include_requests=true`);
-            if (response.success) {
-                this.displayRequestsTable(response.requests);
+            if (response && response.success) {
+                this.allRequests = response.requests || [];
+                this.displayRequestsTable(this.allRequests);
             }
         } catch (error) {
             this.showError('Failed to load blood requests: ' + error.message);
         }
-        this.bloodRequests = response.requests;
     }
 
     displayRequestsTable(requests) {
         const tbody = document.getElementById('requestsTableBody');
         if (!tbody) return;
 
+        if (!requests || requests.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align: center;">No requests found</td></tr>';
+            return;
+        }
+
         tbody.innerHTML = requests.map(request => `
             <tr>
-                <td>${request.patient_name}</td>
-                <td>${request.contact_person}<br><small>${request.contact_phone}</small></td>
-                <td><span class="blood-type">${request.blood_type}</span></td>
-                <td>${request.hospital}</td>
+                <td>${this.escapeHtml(request.patient_name)}</td>
+                <td>${this.escapeHtml(request.contact_person)}<br><small>${this.escapeHtml(request.contact_phone)}</small></td>
+                <td><span class="blood-type">${this.escapeHtml(request.blood_type)}</span></td>
+                <td>${this.escapeHtml(request.hospital)}</td>
                 <td>
                     <span class="status-badge status-${request.urgency.toLowerCase()}">
-                        ${request.urgency}
+                        ${this.escapeHtml(request.urgency)}
                     </span>
                 </td>
                 <td>
                     <span class="status-badge ${request.status === 'Open' ? 'status-available' : 'status-unavailable'}">
-                        ${request.status}
+                        ${this.escapeHtml(request.status)}
                     </span>
                 </td>
                 <td>${new Date(request.created_at).toLocaleDateString()}</td>
@@ -631,21 +558,25 @@ class BloodFinder {
         `).join('');
     }
 
+    // FIXED: Load actual stats from database
     async loadStats() {
         try {
-            const response = await this.fetchData(`${this.apiBase}/search.php`);
-            if (response.success) {
-                const totalDonors = response.donors.length;
-                const availableDonors = response.donors.filter(d => d.is_available).length;
+            const response = await this.fetchData(`${this.apiBase}/search.php?include_requests=true`);
+            if (response && response.success) {
+                const donors = response.donors || [];
+                const requests = response.requests || [];
                 
-                document.getElementById('totalDonors').textContent = totalDonors;
-                document.getElementById('availableDonors').textContent = availableDonors;
-            }
-
-            const requestResponse = await this.fetchData(`${this.apiBase}/search.php?include_requests=true`);
-            if (requestResponse.success) {
-                const openRequests = requestResponse.requests.filter(r => r.status === 'Open').length;
-                document.getElementById('openRequests').textContent = openRequests;
+                const totalDonors = donors.length;
+                const availableDonors = donors.filter(d => d.is_available).length;
+                const openRequests = requests.filter(r => r.status === 'Open').length;
+                
+                const totalDonorsEl = document.getElementById('totalDonors');
+                const availableDonorsEl = document.getElementById('availableDonors');
+                const openRequestsEl = document.getElementById('openRequests');
+                
+                if (totalDonorsEl) totalDonorsEl.textContent = totalDonors;
+                if (availableDonorsEl) availableDonorsEl.textContent = availableDonors;
+                if (openRequestsEl) openRequestsEl.textContent = openRequests;
             }
         } catch (error) {
             console.error('Failed to load stats:', error);
@@ -659,10 +590,10 @@ class BloodFinder {
                 is_available: isAvailable
             });
             
-            if (response.success) {
+            if (response && response.success) {
                 this.showSuccess('Availability updated successfully');
-                this.loadDonors();
-                this.loadStats();
+                await this.loadDonors();
+                await this.loadStats();
             }
         } catch (error) {
             this.showError('Failed to update availability: ' + error.message);
@@ -675,12 +606,10 @@ class BloodFinder {
         // Update tab buttons
         document.querySelectorAll('.tab-btn').forEach(btn => {
             btn.classList.remove('active');
+            if (btn.dataset.tab === tabName) {
+                btn.classList.add('active');
+            }
         });
-        
-        const activeTabBtn = document.querySelector(`[data-tab="${tabName}"]`);
-        if (activeTabBtn) {
-            activeTabBtn.classList.add('active');
-        }
 
         // Update tab content
         document.querySelectorAll('.tab-pane').forEach(pane => {
@@ -690,71 +619,78 @@ class BloodFinder {
         const activeTabPane = document.getElementById(`${tabName}Tab`);
         if (activeTabPane) {
             activeTabPane.classList.add('active');
-        } else {
-            console.error(`Tab pane not found: ${tabName}Tab`);
         }
     }
 
     filterDonors() {
-        const searchTerm = document.getElementById('donorSearch').value.toLowerCase();
-        const bloodTypeFilter = document.getElementById('bloodTypeFilter').value;
-        const rows = document.querySelectorAll('#donorsTableBody tr');
+        if (!this.allDonors) return;
         
-        rows.forEach(row => {
-            const text = row.textContent.toLowerCase();
-            const bloodType = row.querySelector('.blood-type')?.textContent;
+        const searchTerm = document.getElementById('donorSearch')?.value.toLowerCase() || '';
+        const bloodTypeFilter = document.getElementById('bloodTypeFilter')?.value || '';
+        
+        const filtered = this.allDonors.filter(donor => {
+            const matchesSearch = !searchTerm || 
+                donor.name.toLowerCase().includes(searchTerm) ||
+                donor.email.toLowerCase().includes(searchTerm) ||
+                donor.phone.includes(searchTerm);
+                
+            const matchesBloodType = !bloodTypeFilter || donor.blood_type === bloodTypeFilter;
             
-            const matchesSearch = !searchTerm || text.includes(searchTerm);
-            const matchesBloodType = !bloodTypeFilter || bloodType === bloodTypeFilter;
-            
-            row.style.display = (matchesSearch && matchesBloodType) ? '' : 'none';
+            return matchesSearch && matchesBloodType;
         });
+        
+        this.displayDonorsTable(filtered);
     }
 
     filterRequests() {
-        const searchTerm = document.getElementById('requestSearch').value.toLowerCase();
-        const urgencyFilter = document.getElementById('urgencyFilter').value;
-        const rows = document.querySelectorAll('#requestsTableBody tr');
+        if (!this.allRequests) return;
         
-        rows.forEach(row => {
-            const text = row.textContent.toLowerCase();
-            const urgency = row.querySelector('.status-badge')?.textContent;
+        const searchTerm = document.getElementById('requestSearch')?.value.toLowerCase() || '';
+        const urgencyFilter = document.getElementById('urgencyFilter')?.value || '';
+        
+        const filtered = this.allRequests.filter(request => {
+            const matchesSearch = !searchTerm ||
+                request.patient_name.toLowerCase().includes(searchTerm) ||
+                request.hospital.toLowerCase().includes(searchTerm);
+                
+            const matchesUrgency = !urgencyFilter || request.urgency === urgencyFilter;
             
-            const matchesSearch = !searchTerm || text.includes(searchTerm);
-            const matchesUrgency = !urgencyFilter || urgency === urgencyFilter;
-            
-            row.style.display = (matchesSearch && matchesUrgency) ? '' : 'none';
+            return matchesSearch && matchesUrgency;
         });
+        
+        this.displayRequestsTable(filtered);
     }
 
     clearRegisterForm() {
-        document.getElementById('registerForm').reset();
-        document.getElementById('successMessage').style.display = 'none';
+        const form = document.getElementById('registerForm');
+        if (form) {
+            form.reset();
+        }
+        const successMessage = document.getElementById('successMessage');
+        if (successMessage) {
+            successMessage.style.display = 'none';
+        }
     }
 
     showSuccessMessage() {
-        document.getElementById('successMessage').style.display = 'block';
-        document.getElementById('registerForm').style.display = 'none';
+        const successMessage = document.getElementById('successMessage');
+        const registerForm = document.getElementById('registerForm');
+        
+        if (successMessage) {
+            successMessage.style.display = 'block';
+        }
+        if (registerForm) {
+            registerForm.style.display = 'none';
+        }
     }
 
     showLoading(elementId) {
         const element = document.getElementById(elementId);
         if (element) {
-            // Show the results section
-            element.classList.add('visible');
-            element.style.display = 'block';
-            element.style.visibility = 'visible';
-            
-            // Show the loading spinner
             const spinner = element.querySelector('.loading-spinner');
             if (spinner) {
                 spinner.style.display = 'flex';
-                console.log('Loading spinner shown for:', elementId);
-            } else {
-                console.log('No loading spinner found in:', elementId);
             }
-        } else {
-            console.log('Element not found for showing loading:', elementId);
         }
     }
 
@@ -764,38 +700,8 @@ class BloodFinder {
             const spinner = element.querySelector('.loading-spinner');
             if (spinner) {
                 spinner.style.display = 'none';
-                console.log('Loading spinner hidden for:', elementId);
-            } else {
-                console.log('No loading spinner found in:', elementId);
             }
-        } else {
-            console.log('Element not found for hiding loading:', elementId);
         }
-        
-        // Also try to hide any loading spinner in the entire document
-        const allSpinners = document.querySelectorAll('.loading-spinner');
-        allSpinners.forEach(spinner => {
-            spinner.style.display = 'none';
-            console.log('Force hidden loading spinner');
-        });
-    }
-
-    forceHideAllLoadingSpinners() {
-        console.log('Force hiding all loading spinners...');
-        const allSpinners = document.querySelectorAll('.loading-spinner');
-        allSpinners.forEach(spinner => {
-            spinner.style.display = 'none';
-            spinner.style.visibility = 'hidden';
-            console.log('Force hidden loading spinner');
-        });
-        
-        // Also try to hide any element with loading class
-        const loadingElements = document.querySelectorAll('.loading');
-        loadingElements.forEach(element => {
-            element.style.display = 'none';
-            element.style.visibility = 'hidden';
-            console.log('Force hidden loading element');
-        });
     }
 
     showError(message) {
@@ -823,8 +729,16 @@ class BloodFinder {
         }, 5000);
     }
 
+    escapeHtml(text) {
+        if (!text) return '';
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div.innerHTML;
+    }
+
     async fetchData(url) {
         try {
+            console.log('Fetching:', url);
             const response = await fetch(url);
             
             if (!response.ok) {
@@ -832,6 +746,7 @@ class BloodFinder {
             }
             
             const data = await response.json();
+            console.log('Fetch response:', data);
             return data;
         } catch (error) {
             console.error('Fetch error:', error);
@@ -840,24 +755,32 @@ class BloodFinder {
     }
 
     async postData(url, data) {
-        const response = await fetch(url, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-            },
-            body: JSON.stringify(data)
-        });
-        
-        if (!response.ok) {
-            throw new Error(`HTTP error! status: ${response.status}`);
+        try {
+            console.log('Posting to:', url, 'Data:', data);
+            const response = await fetch(url, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(data)
+            });
+            
+            if (!response.ok) {
+                throw new Error(`HTTP error! status: ${response.status}`);
+            }
+            
+            const result = await response.json();
+            console.log('Post response:', result);
+            
+            if (result.error) {
+                throw new Error(result.error);
+            }
+            
+            return result;
+        } catch (error) {
+            console.error('Post error:', error);
+            throw error;
         }
-        
-        const result = await response.json();
-        if (result.error) {
-            throw new Error(result.error);
-        }
-        
-        return result;
     }
 }
 
@@ -884,6 +807,7 @@ style.textContent = `
         border-radius: 8px;
         box-shadow: 0 4px 15px rgba(0,0,0,0.2);
         animation: slideIn 0.3s ease;
+        max-width: 400px;
     }
     
     .notification.error {
